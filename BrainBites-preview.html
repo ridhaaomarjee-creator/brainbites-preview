@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#17152c">
+    <title>BrainBites — Daily quiz</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #17152c;
+        color: #fff;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      body {
+        --text: #fff;
+        --muted: #aaa6c4;
+        --surface: #2d2948;
+        --surface-text: #fff;
+        --surface-border: #413c60;
+        --page: #17152c;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        color: var(--text);
+        background:
+          radial-gradient(ellipse at 50% -24%, rgba(116, 95, 209, .2), transparent 55%),
+          var(--page);
+      }
+
+      body[data-theme="vibrant"] {
+        --muted: #f0def7;
+        --surface: rgba(37, 26, 73, .67);
+        --surface-text: #fff;
+        --surface-border: rgba(255,255,255,.25);
+        --page: #542488;
+        background: linear-gradient(145deg, #442083 0%, #9d2b79 48%, #e5684c 100%) fixed;
+      }
+      body[data-theme="light"] {
+        color-scheme: light;
+        --text: #24213a;
+        --muted: #77738b;
+        --surface: #fff;
+        --surface-text: #24213a;
+        --surface-border: #ddd9eb;
+        --page: #f3f1ff;
+        background: linear-gradient(145deg, #f3f1ff, #fff 60%, #e9f3ff) fixed;
+      }
+      body[data-theme="light"] .score { color: #6b5100; background: #fff2c4; }
+
+      button { font: inherit; }
+
+      .app {
+        width: min(100% - 32px, 520px);
+        min-height: 100vh;
+        margin: 0 auto;
+        padding: 28px 0 36px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 28px;
+      }
+
+      .brand { margin: 0; color: var(--text); font-size: 24px; font-weight: 850; letter-spacing: -.6px; }
+      .tagline { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+      .header-actions { display: flex; align-items: center; gap: 8px; }
+      .score {
+        border: 1px solid var(--surface-border);
+        border-radius: 999px;
+        padding: 9px 15px;
+        color: #ffd75e;
+        background: var(--surface);
+        font-size: 14px;
+        font-weight: 800;
+      }
+      .settings-trigger {
+        border: 1px solid var(--surface-border);
+        border-radius: 14px;
+        padding: 10px 12px;
+        color: var(--surface-text);
+        background: var(--surface);
+        font-weight: 750;
+        cursor: pointer;
+        transition: transform .16s cubic-bezier(.2,.8,.2,1), filter .16s ease;
+      }
+
+      .lobby { flex: 1; }
+      .eyebrow { margin: 4px 0 8px; color: #ffd75e; font-size: 11px; font-weight: 900; letter-spacing: 1.8px; }
+      .lobby-title { margin: 0; font-size: 34px; line-height: 1.12; letter-spacing: -.8px; }
+      .lobby-subtitle { margin: 10px 0 22px; color: #aaa6c4; font-size: 15px; line-height: 1.5; }
+      .category-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .category-card {
+        min-height: 166px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 15px;
+        border: 1px solid rgba(255,255,255,.12);
+        border-radius: 20px;
+        color: #fff;
+        text-align: left;
+        cursor: pointer;
+        transition: transform .15s ease, filter .15s ease;
+      }
+      .category-card:hover { transform: translateY(-2px); filter: brightness(1.12); }
+      .category-card:active, .setup-option:active, .settings-trigger:active, .primary:active, .answer:active, .back-button:active { transform: scale(.97); }
+      .category-emoji { font-size: 28px; }
+      .category-name { margin-top: 10px; font-size: 17px; font-weight: 800; }
+      .category-description { margin-top: 4px; color: #d0cddf; font-size: 11px; line-height: 1.45; }
+      .category-count { margin-top: auto; padding-top: 10px; color: #ffd75e; font-size: 11px; font-weight: 800; }
+      .category-card[aria-pressed="true"] { border: 3px solid #ff6b77; }
+      .back-button { display: inline-flex; margin: -4px 0 10px; padding: 4px 0; border: 0; color: var(--muted); background: none; font-weight: 700; cursor: pointer; transition: transform .16s cubic-bezier(.2,.8,.2,1), color .16s ease; }
+      .result .secondary { width: 100%; margin-top: 4px; border: 0; color: var(--muted); background: transparent; font-weight: 700; cursor: pointer; }
+      .setup-label { margin: 22px 0 8px; color: var(--muted); font-size: 13px; font-weight: 750; }
+      .setup-options { display: grid; gap: 8px; }
+      .difficulty-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .setup-option {
+        min-height: 50px;
+        padding: 10px 12px;
+        border: 1px solid var(--surface-border);
+        border-radius: 14px;
+        color: var(--surface-text);
+        background: var(--surface);
+        font-size: 13px;
+        font-weight: 750;
+        cursor: pointer;
+        transition: transform .16s cubic-bezier(.2,.8,.2,1), border-color .16s ease, filter .16s ease;
+      }
+      .difficulty-options .setup-option { padding: 8px 4px; }
+      .setup-option[aria-checked="true"] { border: 2px solid #ff6b77; }
+      .start-game { width: 100%; }
+      .start-game:disabled { opacity: .45; cursor: not-allowed; }
+      .settings-page { flex: 1; }
+      .settings-title { margin: 0; color: var(--text); font-size: 32px; letter-spacing: -.7px; }
+      .settings-group { margin-top: 22px; }
+      .settings-group h3 { margin: 0 0 10px; color: var(--text); font-size: 17px; }
+      .settings-label { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 700; }
+      .settings-options { display: grid; gap: 8px; }
+      .setting-option, .setting-toggle {
+        min-height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 11px 14px;
+        border: 1px solid var(--surface-border);
+        border-radius: 14px;
+        color: var(--surface-text);
+        background: var(--surface);
+        font-weight: 700;
+      }
+      .setting-option { width: 100%; text-align: left; cursor: pointer; }
+      .setting-option[aria-checked="true"] { border: 2px solid #ff6b77; }
+      .setting-check { color: #ff6b77; font-size: 17px; }
+      .setting-toggle input { width: 21px; height: 21px; accent-color: #ff6b77; cursor: pointer; }
+      .language-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      .settings-done { width: 100%; }
+
+      .progress-track {
+        height: 8px;
+        margin-bottom: 16px;
+        overflow: hidden;
+        border-radius: 99px;
+        background: #302d49;
+      }
+
+      .progress-fill {
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: #ff6b77;
+        transition: width .25s ease;
+      }
+      .progress-meta { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+      .progress-label { color: var(--muted); font-size: 11px; font-weight: 850; letter-spacing: .7px; text-transform: uppercase; }
+      .streak-badge { border-radius: 99px; padding: 7px 11px; color: #693b00; background: #ffe7a3; font-size: 12px; font-weight: 900; }
+
+      .question-card {
+        margin-bottom: 16px;
+        padding: 24px;
+        border-radius: 24px;
+        color: #24213a;
+        background: #fff;
+      }
+
+      .category {
+        display: inline-flex;
+        padding: 6px 10px;
+        border-radius: 99px;
+        color: #6554c0;
+        background: #ece8ff;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .question-number { margin: 17px 0 8px; color: #8b879d; font-size: 13px; }
+      .prompt { margin: 0; font-size: clamp(22px, 6vw, 27px); line-height: 1.28; letter-spacing: -.5px; }
+      .answers { display: grid; gap: 10px; }
+
+      .answer {
+        min-height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 13px;
+        border: 2px solid #3d3860;
+        border-radius: 16px;
+        color: #fff;
+        background: #2d2948;
+        text-align: left;
+        cursor: pointer;
+        transition: transform .12s ease, background .15s ease, border-color .15s ease;
+      }
+
+      .answer:hover:not(:disabled) { transform: translateY(-1px); border-color: #77709e; }
+      .answer:focus-visible, .primary:focus-visible { outline: 3px solid #ffd75e; outline-offset: 3px; }
+      .answer:disabled { cursor: default; }
+
+      .letter {
+        width: 38px;
+        height: 38px;
+        flex: 0 0 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        background: #464160;
+        font-weight: 800;
+      }
+
+      .answer-label { font-size: 16px; font-weight: 700; }
+      .answer.correct { border-color: #53cda6; background: #24483e; }
+      .answer.correct .letter { background: #53cda6; }
+      .answer.wrong { border-color: #ff6b77; background: #542f44; }
+      .answer.wrong .letter { background: #ff6b77; }
+
+      .primary {
+        min-height: 58px;
+        margin-top: 16px;
+        border: 0;
+        border-radius: 16px;
+        color: #fff;
+        background: #ff6b77;
+        font-weight: 800;
+        cursor: pointer;
+        transition: filter .15s ease, transform .15s ease;
+      }
+
+      .primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+      .result { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding-bottom: 24px; }
+      .result-emoji { font-size: 72px; }
+      .result h2 { margin: 12px 0 0; font-size: 36px; letter-spacing: -.7px; }
+      .result p { margin: 8px 0 6px; color: #bdb9d1; font-size: 18px; }
+      .result .primary { width: 100%; }
+      .record-badge { margin: 12px 0 0; padding: 8px 13px; border-radius: 99px; color: #693b00; background: #ffe7a3; font-size: 13px; font-weight: 900; }
+      .summary-stats { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px; }
+      .summary-stat { min-height: 88px; display: grid; align-content: center; justify-items: center; border: 1px solid var(--surface-border); border-radius: 18px; background: var(--surface); }
+      .summary-value { color: var(--surface-text); font-size: 28px; font-weight: 900; }
+      .summary-label { margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 700; }
+      .high-scores { width: 100%; margin-top: 16px; padding: 16px; border-radius: 18px; background: var(--surface); text-align: left; }
+      .high-scores h3 { margin: 0 0 8px; color: var(--surface-text); font-size: 16px; }
+      .high-score-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--surface-border); }
+      .high-score-rank { color: var(--muted); font-size: 12px; font-weight: 800; }
+      .high-score-label { overflow: hidden; color: var(--surface-text); font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+      .high-score-value { color: #d98717; font-size: 14px; font-weight: 900; }
+      .storage-error { color: #c83047 !important; font-size: 12px !important; text-align: left; }
+      [hidden] { display: none !important; }
+
+      @media (max-width: 380px) {
+        .app { width: min(100% - 24px, 520px); padding-top: 18px; }
+        .question-card { padding: 20px; }
+        .answer { min-height: 58px; }
+        .category-card { min-height: 158px; padding: 12px; }
+        .lobby-title { font-size: 31px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <div>
+          <h1 class="brand">BrainBites</h1>
+          <p class="tagline" id="tagline">Daily quiz</p>
+        </div>
+        <div class="header-actions">
+          <div class="score" id="score-pill" aria-live="polite" hidden><span id="score">0</span> pts</div>
+          <button class="settings-trigger" id="settings-trigger" type="button">⚙ <span id="settings-trigger-label">Settings</span></button>
+        </div>
+      </header>
+
+      <section class="lobby" id="lobby" aria-label="Trivia categories">
+        <p class="eyebrow" id="lobby-eyebrow">READY, SET, THINK</p>
+        <h2 class="lobby-title" id="lobby-title">Set up your game</h2>
+        <p class="lobby-subtitle" id="lobby-subtitle">Choose a topic and see how much you know.</p>
+        <p class="setup-label" id="category-label">Trivia category</p>
+        <div class="category-grid"></div>
+        <p class="setup-label" id="difficulty-label">Difficulty</p>
+        <div class="setup-options difficulty-options" id="difficulty-options" role="radiogroup" aria-labelledby="difficulty-label"></div>
+        <p class="setup-label" id="mode-label">Game mode</p>
+        <div class="setup-options" id="mode-options" role="radiogroup" aria-labelledby="mode-label"></div>
+        <button class="primary start-game" id="start-game" type="button" disabled>Start game</button>
+      </section>
+
+      <section class="settings-page" id="settings-page" hidden aria-label="Settings">
+        <button class="back-button settings-home" type="button">‹ &nbsp;Home</button>
+        <h2 class="settings-title" id="settings-title">Settings</h2>
+        <div class="settings-group">
+          <h3 id="appearance-title">Appearance</h3>
+          <p class="settings-label" id="theme-label">Background theme</p>
+          <div class="settings-options" id="theme-options" role="radiogroup" aria-labelledby="theme-label"></div>
+        </div>
+        <div class="settings-group">
+          <h3 id="sound-title">Sound</h3>
+          <label class="setting-toggle"><span id="effects-label">Sound effects</span><input id="effects-toggle" type="checkbox" checked></label>
+          <label class="setting-toggle"><span id="music-label">Background music</span><input id="music-toggle" type="checkbox"></label>
+        </div>
+        <div class="settings-group">
+          <h3 id="language-title">Language</h3>
+          <div class="language-options" id="language-options" role="radiogroup" aria-label="Language"></div>
+        </div>
+        <button class="primary settings-done" id="settings-done" type="button">Done</button>
+      </section>
+
+      <section id="quiz" aria-label="Trivia quiz" hidden>
+        <button class="back-button" type="button">‹ &nbsp;All categories</button>
+        <div class="progress-meta">
+          <span class="progress-label" id="progress-label">Progress · 0/10</span>
+          <span class="streak-badge" id="streak-badge" hidden></span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+          <div class="progress-fill"></div>
+        </div>
+        <div class="question-card">
+          <span class="category"></span>
+          <p class="question-number"></p>
+          <h2 class="prompt"></h2>
+        </div>
+        <div class="answers"></div>
+        <button class="primary next" type="button" hidden>Next question</button>
+      </section>
+
+      <section class="result" aria-live="polite" hidden>
+        <div class="result-emoji" aria-hidden="true">🧠</div>
+        <h2>Great run!</h2>
+        <p class="result-score"></p>
+        <div class="record-badge" id="record-badge" hidden></div>
+        <div class="summary-stats">
+          <div class="summary-stat"><span class="summary-value" id="accuracy-value">0%</span><span class="summary-label" id="accuracy-label">Accuracy</span></div>
+          <div class="summary-stat"><span class="summary-value" id="best-streak-value">0</span><span class="summary-label" id="best-streak-label">Best streak</span></div>
+        </div>
+        <div class="high-scores">
+          <h3 id="high-scores-title">Local high scores</h3>
+          <div id="high-scores-list"></div>
+          <p class="storage-error" id="storage-error" hidden></p>
+        </div>
+        <button class="primary restart" type="button">Play again</button>
+        <button class="secondary choose-category" type="button">Choose another category</button>
+      </section>
+    </main>
+
+    <script>
+      const categories = [
+        { id: "sports", names: { en: "Sports", es: "Deportes", fr: "Sports" }, descriptions: { en: "Big games & legends", es: "Grandes partidos y leyendas", fr: "Grands matchs et légendes" }, emoji: "🏆", tint: "#382e51", questions: [
+          { prompts: { en: "How many players are on a soccer team on the field?", es: "¿Cuántos jugadores tiene un equipo de fútbol en el campo?", fr: "Combien de joueurs une équipe de football compte-t-elle sur le terrain ?" }, options: { en: ["9", "10", "11", "12"], es: ["9", "10", "11", "12"], fr: ["9", "10", "11", "12"] }, answer: 2 },
+          { prompts: { en: "Which country has won the most FIFA World Cups?", es: "¿Qué país ha ganado más Copas Mundiales de la FIFA?", fr: "Quel pays a remporté le plus de Coupes du monde de la FIFA ?" }, options: { en: ["Germany", "Brazil", "Italy", "Argentina"], es: ["Alemania", "Brasil", "Italia", "Argentina"], fr: ["Allemagne", "Brésil", "Italie", "Argentine"] }, answer: 1 },
+          { prompts: { en: "In tennis, what word means a score of zero?", es: "En tenis, ¿qué palabra significa cero puntos?", fr: "Au tennis, quel mot signifie un score de zéro ?" }, options: { en: ["Nil", "Love", "Duck", "Blank"], es: ["Nada", "Love", "Pato", "Cero"], fr: ["Zéro", "Love", "Canard", "Blanc"] }, answer: 1 },
+        ] },
+        { id: "science", names: { en: "Science", es: "Ciencia", fr: "Sciences" }, descriptions: { en: "Curious facts & discoveries", es: "Curiosidades y descubrimientos", fr: "Faits curieux et découvertes" }, emoji: "🔬", tint: "#263f4b", questions: [
+          { prompts: { en: "Which planet is known as the Red Planet?", es: "¿Qué planeta se conoce como el Planeta Rojo?", fr: "Quelle planète est surnommée la planète rouge ?" }, options: { en: ["Venus", "Mars", "Jupiter", "Mercury"], es: ["Venus", "Marte", "Júpiter", "Mercurio"], fr: ["Vénus", "Mars", "Jupiter", "Mercure"] }, answer: 1 },
+          { prompts: { en: "What is the chemical symbol for gold?", es: "¿Cuál es el símbolo químico del oro?", fr: "Quel est le symbole chimique de l’or ?" }, options: { en: ["Go", "Gd", "Au", "Ag"], es: ["Go", "Gd", "Au", "Ag"], fr: ["Go", "Gd", "Au", "Ag"] }, answer: 2 },
+          { prompts: { en: "How many bones are in the adult human body?", es: "¿Cuántos huesos tiene el cuerpo humano adulto?", fr: "Combien d’os compte le corps humain adulte ?" }, options: { en: ["106", "206", "306", "406"], es: ["106", "206", "306", "406"], fr: ["106", "206", "306", "406"] }, answer: 1 },
+        ] },
+        { id: "movies", names: { en: "Pop Culture", es: "Cultura pop", fr: "Culture pop" }, descriptions: { en: "Movies, music & famous faces", es: "Cine, música y caras conocidas", fr: "Films, musique et célébrités" }, emoji: "🍿", tint: "#4a3045", questions: [
+          { prompts: { en: "Which film features a time-traveling DeLorean?", es: "¿En qué película aparece un DeLorean que viaja en el tiempo?", fr: "Dans quel film voit-on une DeLorean qui voyage dans le temps ?" }, options: { en: ["Blade Runner", "The Matrix", "Back to the Future", "Inception"], es: ["Blade Runner", "The Matrix", "Volver al futuro", "Origen"], fr: ["Blade Runner", "Matrix", "Retour vers le futur", "Inception"] }, answer: 2 },
+          { prompts: { en: "What is the name of the cowboy in Toy Story?", es: "¿Cómo se llama el vaquero de Toy Story?", fr: "Comment s’appelle le cow-boy de Toy Story ?" }, options: { en: ["Buzz", "Woody", "Andy", "Rex"], es: ["Buzz", "Woody", "Andy", "Rex"], fr: ["Buzz", "Woody", "Andy", "Rex"] }, answer: 1 },
+          { prompts: { en: "Which movie features the song “Let It Go”?", es: "¿En qué película aparece la canción «Libre soy»?", fr: "Dans quel film entend-on la chanson « Libérée, délivrée » ?" }, options: { en: ["Moana", "Tangled", "Frozen", "Brave"], es: ["Vaiana", "Enredados", "Frozen", "Brave"], fr: ["Vaiana", "Raiponce", "La Reine des neiges", "Rebelle"] }, answer: 2 },
+        ] },
+        { id: "general", names: { en: "General Knowledge", es: "Cultura general", fr: "Culture générale" }, descriptions: { en: "A little bit of everything", es: "Un poco de todo", fr: "Un peu de tout" }, emoji: "💡", tint: "#30463f", questions: [
+          { prompts: { en: "What is the largest ocean on Earth?", es: "¿Cuál es el océano más grande de la Tierra?", fr: "Quel est le plus grand océan de la Terre ?" }, options: { en: ["Atlantic", "Indian", "Arctic", "Pacific"], es: ["Atlántico", "Índico", "Ártico", "Pacífico"], fr: ["Atlantique", "Indien", "Arctique", "Pacifique"] }, answer: 3 },
+          { prompts: { en: "What is the capital city of Japan?", es: "¿Cuál es la capital de Japón?", fr: "Quelle est la capitale du Japon ?" }, options: { en: ["Kyoto", "Tokyo", "Osaka", "Sapporo"], es: ["Kioto", "Tokio", "Osaka", "Sapporo"], fr: ["Kyoto", "Tokyo", "Osaka", "Sapporo"] }, answer: 1 },
+          { prompts: { en: "Which is the longest river in South America?", es: "¿Cuál es el río más largo de América del Sur?", fr: "Quel est le plus long fleuve d’Amérique du Sud ?" }, options: { en: ["Amazon", "Orinoco", "Paraná", "São Francisco"], es: ["Amazonas", "Orinoco", "Paraná", "São Francisco"], fr: ["Amazone", "Orénoque", "Paraná", "São Francisco"] }, answer: 0 },
+          { prompts: { en: "What is the fastest land animal?", es: "¿Cuál es el animal terrestre más rápido?", fr: "Quel est l’animal terrestre le plus rapide ?" }, options: { en: ["Lion", "Cheetah", "Horse", "Greyhound"], es: ["León", "Guepardo", "Caballo", "Galgo"], fr: ["Lion", "Guépard", "Cheval", "Lévrier"] }, answer: 1 },
+          { prompts: { en: "What is the largest animal on Earth?", es: "¿Cuál es el animal más grande de la Tierra?", fr: "Quel est le plus grand animal de la Terre ?" }, options: { en: ["African elephant", "Whale shark", "Blue whale", "Giraffe"], es: ["Elefante africano", "Tiburón ballena", "Ballena azul", "Jirafa"], fr: ["Éléphant d’Afrique", "Requin-baleine", "Baleine bleue", "Girafe"] }, answer: 2 },
+          { prompts: { en: "What do bees collect from flowers to make honey?", es: "¿Qué recogen las abejas de las flores para hacer miel?", fr: "Que récoltent les abeilles sur les fleurs pour faire du miel ?" }, options: { en: ["Nectar", "Dew", "Sap", "Pollen only"], es: ["Néctar", "Rocío", "Savia", "Solo polen"], fr: ["Nectar", "Rosée", "Sève", "Du pollen uniquement"] }, answer: 0 },
+        ] },
+        { id: "history", names: { en: "History", es: "Historia", fr: "Histoire" }, descriptions: { en: "People & moments from the past", es: "Personas y momentos del pasado", fr: "Personnages et moments du passé" }, emoji: "🏺", tint: "#4a3b30", questions: [
+          { prompts: { en: "Which ancient civilization built Machu Picchu?", es: "¿Qué civilización antigua construyó Machu Picchu?", fr: "Quelle civilisation antique a construit le Machu Picchu ?" }, options: { en: ["Maya", "Inca", "Aztec", "Roman"], es: ["Maya", "Inca", "Azteca", "Romana"], fr: ["Maya", "Inca", "Aztèque", "Romaine"] }, answer: 1 },
+          { prompts: { en: "In which year did the first Moon landing happen?", es: "¿En qué año tuvo lugar el primer alunizaje?", fr: "En quelle année a eu lieu le premier alunissage ?" }, options: { en: ["1959", "1965", "1969", "1972"], es: ["1959", "1965", "1969", "1972"], fr: ["1959", "1965", "1969", "1972"] }, answer: 2 },
+          { prompts: { en: "The Great Wall is in which country?", es: "¿En qué país se encuentra la Gran Muralla?", fr: "Dans quel pays se trouve la Grande Muraille ?" }, options: { en: ["India", "China", "Japan", "Mongolia"], es: ["India", "China", "Japón", "Mongolia"], fr: ["Inde", "Chine", "Japon", "Mongolie"] }, answer: 1 },
+        ] },
+      ];
+
+      const q = (en, es, fr, enOptions, esOptions, frOptions, answer) => ({
+        prompts: { en, es, fr },
+        options: { en: enOptions, es: esOptions, fr: frOptions },
+        answer,
+      });
+      const additionalQuestions = {
+        sports: [
+          q("How many players from one team are on a basketball court?", "¿Cuántos jugadores de un equipo hay en la cancha de baloncesto?", "Combien de joueurs d’une équipe sont sur un terrain de basket ?", ["4", "5", "6", "7"], ["4", "5", "6", "7"], ["4", "5", "6", "7"], 1),
+          q("How many rings are on the Olympic flag?", "¿Cuántos anillos tiene la bandera olímpica?", "Combien d’anneaux compte le drapeau olympique ?", ["4", "5", "6", "7"], ["4", "5", "6", "7"], ["4", "5", "6", "7"], 1),
+          q("What is the standard Olympic swimming pool length?", "¿Cuál es la longitud de una piscina olímpica?", "Quelle est la longueur d’une piscine olympique ?", ["25 metres", "40 metres", "50 metres", "100 metres"], ["25 metros", "40 metros", "50 metros", "100 metros"], ["25 mètres", "40 mètres", "50 mètres", "100 mètres"], 2),
+          q("On what surface is Wimbledon traditionally played?", "¿Sobre qué superficie se juega tradicionalmente Wimbledon?", "Sur quelle surface joue-t-on traditionnellement à Wimbledon ?", ["Clay", "Grass", "Hard court", "Sand"], ["Tierra batida", "Hierba", "Pista dura", "Arena"], ["Terre battue", "Gazon", "Dur", "Sable"], 1),
+          q("How many points is a free throw worth in basketball?", "¿Cuántos puntos vale un tiro libre en baloncesto?", "Combien de points vaut un lancer franc au basket ?", ["1", "2", "3", "4"], ["1", "2", "3", "4"], ["1", "2", "3", "4"], 0),
+          q("In golf, what is one stroke under par called?", "En golf, ¿cómo se llama un golpe bajo par?", "Au golf, comment appelle-t-on un coup sous le par ?", ["Eagle", "Birdie", "Bogey", "Albatross"], ["Eagle", "Birdie", "Bogey", "Albatros"], ["Eagle", "Birdie", "Bogey", "Albatros"], 1),
+          q("What shape is a boxing ring?", "¿Qué forma tiene un ring de boxeo?", "Quelle est la forme d’un ring de boxe ?", ["Circle", "Triangle", "Square", "Octagon"], ["Círculo", "Triángulo", "Cuadrado", "Octágono"], ["Cercle", "Triangle", "Carré", "Octogone"], 2),
+        ],
+        science: [
+          q("What is the star at the centre of our solar system?", "¿Qué estrella está en el centro de nuestro sistema solar?", "Quelle étoile se trouve au centre de notre système solaire ?", ["Sirius", "The Sun", "Polaris", "Vega"], ["Sirio", "El Sol", "Polaris", "Vega"], ["Sirius", "Le Soleil", "Polaris", "Véga"], 1),
+          q("At what temperature does water boil at sea level?", "¿A qué temperatura hierve el agua al nivel del mar?", "À quelle température l’eau bout-elle au niveau de la mer ?", ["50°C", "75°C", "100°C", "150°C"], ["50°C", "75°C", "100°C", "150°C"], ["50°C", "75°C", "100°C", "150°C"], 2),
+          q("What is the chemical symbol for oxygen?", "¿Cuál es el símbolo químico del oxígeno?", "Quel est le symbole chimique de l’oxygène ?", ["Ox", "O", "Og", "Oy"], ["Ox", "O", "Og", "Oy"], ["Ox", "O", "Og", "Oy"], 1),
+          q("What natural phenomenon is a sudden electrostatic discharge?", "¿Qué fenómeno natural es una descarga electrostática repentina?", "Quel phénomène naturel est une décharge électrostatique soudaine ?", ["Rainbow", "Earthquake", "Lightning", "Aurora"], ["Arcoíris", "Terremoto", "Relámpago", "Aurora"], ["Arc-en-ciel", "Séisme", "Éclair", "Aurore"], 2),
+          q("What shape is the DNA molecule commonly described as?", "¿Qué forma se atribuye normalmente a la molécula de ADN?", "Quelle forme attribue-t-on généralement à la molécule d’ADN ?", ["Single ring", "Double helix", "Cube", "Flat sheet"], ["Anillo simple", "Doble hélice", "Cubo", "Lámina plana"], ["Anneau simple", "Double hélice", "Cube", "Feuille plate"], 1),
+          q("What is Earth’s natural satellite?", "¿Cuál es el satélite natural de la Tierra?", "Quel est le satellite naturel de la Terre ?", ["Mars", "The Moon", "Titan", "The Sun"], ["Marte", "La Luna", "Titán", "El Sol"], ["Mars", "La Lune", "Titan", "Le Soleil"], 1),
+          q("What process lets plants use sunlight to make food?", "¿Qué proceso permite a las plantas usar la luz solar para producir alimento?", "Quel processus permet aux plantes d’utiliser la lumière pour produire leur nourriture ?", ["Respiration", "Photosynthesis", "Fermentation", "Digestion"], ["Respiración", "Fotosíntesis", "Fermentación", "Digestión"], ["Respiration", "Photosynthèse", "Fermentation", "Digestion"], 1),
+        ],
+        movies: [
+          q("What is the name of the wizarding school in Harry Potter?", "¿Cómo se llama la escuela de magia de Harry Potter?", "Comment s’appelle l’école de magie dans Harry Potter ?", ["Hogwarts", "Narnia", "Camelot", "Nevermore"], ["Hogwarts", "Narnia", "Camelot", "Nevermore"], ["Poudlard", "Narnia", "Camelot", "Nevermore"], 0),
+          q("Which video game character is Nintendo’s famous plumber?", "¿Qué personaje de videojuegos es el famoso fontanero de Nintendo?", "Quel personnage de jeu vidéo est le célèbre plombier de Nintendo ?", ["Sonic", "Mario", "Link", "Kirby"], ["Sonic", "Mario", "Link", "Kirby"], ["Sonic", "Mario", "Link", "Kirby"], 1),
+          q("Which band released the album Abbey Road?", "¿Qué banda publicó el álbum Abbey Road?", "Quel groupe a sorti l’album Abbey Road ?", ["The Rolling Stones", "Queen", "The Beatles", "ABBA"], ["The Rolling Stones", "Queen", "The Beatles", "ABBA"], ["The Rolling Stones", "Queen", "The Beatles", "ABBA"], 2),
+          q("What is the name of the Star Wars droid that is often with C-3PO?", "¿Cómo se llama el droide de Star Wars que suele acompañar a C-3PO?", "Comment s’appelle le droïde de Star Wars qui accompagne souvent C-3PO ?", ["BB-8", "R2-D2", "K-2SO", "D-O"], ["BB-8", "R2-D2", "K-2SO", "D-O"], ["BB-8", "R2-D2", "K-2SO", "D-O"], 1),
+          q("Which Pokémon is known for its electric powers and yellow fur?", "¿Qué Pokémon es conocido por sus poderes eléctricos y su pelaje amarillo?", "Quel Pokémon est connu pour ses pouvoirs électriques et son pelage jaune ?", ["Eevee", "Pikachu", "Charmander", "Meowth"], ["Eevee", "Pikachu", "Charmander", "Meowth"], ["Évoli", "Pikachu", "Salamèche", "Miaouss"], 1),
+          q("Which superhero is known for climbing walls and shooting webs?", "¿Qué superhéroe trepa paredes y lanza telarañas?", "Quel super-héros grimpe aux murs et lance des toiles ?", ["Batman", "Spider-Man", "Thor", "Iron Man"], ["Batman", "Spider-Man", "Thor", "Iron Man"], ["Batman", "Spider-Man", "Thor", "Iron Man"], 1),
+          q("What is the fictional African nation ruled by Black Panther?", "¿Cómo se llama la nación africana ficticia gobernada por Black Panther?", "Comment s’appelle la nation africaine fictive dirigée par Black Panther ?", ["Genovia", "Wakanda", "Zamunda", "Latveria"], ["Genovia", "Wakanda", "Zamunda", "Latveria"], ["Genovia", "Wakanda", "Zamunda", "Latveria"], 1),
+        ],
+        general: [
+          q("What is the currency of Japan?", "¿Cuál es la moneda de Japón?", "Quelle est la monnaie du Japon ?", ["Won", "Yen", "Yuan", "Rupee"], ["Won", "Yen", "Yuan", "Rupia"], ["Won", "Yen", "Yuan", "Roupie"], 1),
+          q("How many continents are commonly taught in the seven-continent model?", "¿Cuántos continentes contempla el modelo habitual de siete continentes?", "Combien de continents compte le modèle courant à sept continents ?", ["5", "6", "7", "8"], ["5", "6", "7", "8"], ["5", "6", "7", "8"], 2),
+          q("Which chess piece can move any number of squares in a straight line?", "¿Qué pieza de ajedrez puede avanzar cualquier número de casillas en línea recta?", "Quelle pièce d’échecs peut avancer d’autant de cases qu’elle le souhaite en ligne droite ?", ["King", "Knight", "Queen", "Pawn"], ["Rey", "Caballo", "Dama", "Peón"], ["Roi", "Cavalier", "Reine", "Pion"], 2),
+          q("Which three colours of light combine to make white on a screen?", "¿Qué tres colores de luz se combinan para formar el blanco en una pantalla?", "Quelles trois couleurs de lumière se combinent pour former le blanc sur un écran ?", ["Red, green, blue", "Red, yellow, blue", "Cyan, magenta, yellow", "Black, white, grey"], ["Rojo, verde, azul", "Rojo, amarillo, azul", "Cian, magenta, amarillo", "Negro, blanco, gris"], ["Rouge, vert, bleu", "Rouge, jaune, bleu", "Cyan, magenta, jaune", "Noir, blanc, gris"], 0),
+        ],
+        history: [
+          q("The Great Pyramid of Giza is in which country?", "¿En qué país se encuentra la Gran Pirámide de Guiza?", "Dans quel pays se trouve la grande pyramide de Gizeh ?", ["Greece", "Egypt", "Mexico", "Iraq"], ["Grecia", "Egipto", "México", "Irak"], ["Grèce", "Égypte", "Mexique", "Irak"], 1),
+          q("In what year was the United States Declaration of Independence adopted?", "¿En qué año se adoptó la Declaración de Independencia de Estados Unidos?", "En quelle année la Déclaration d’indépendance des États-Unis a-t-elle été adoptée ?", ["1492", "1776", "1812", "1865"], ["1492", "1776", "1812", "1865"], ["1492", "1776", "1812", "1865"], 1),
+          q("Joan of Arc is a national heroine of which country?", "¿De qué país es heroína nacional Juana de Arco?", "De quel pays Jeanne d’Arc est-elle une héroïne nationale ?", ["France", "Spain", "England", "Italy"], ["Francia", "España", "Inglaterra", "Italia"], ["France", "Espagne", "Angleterre", "Italie"], 0),
+          q("The Renaissance began in which country?", "¿En qué país comenzó el Renacimiento?", "Dans quel pays la Renaissance a-t-elle commencé ?", ["France", "Italy", "Portugal", "Germany"], ["Francia", "Italia", "Portugal", "Alemania"], ["France", "Italie", "Portugal", "Allemagne"], 1),
+          q("In which year did World War II end?", "¿En qué año terminó la Segunda Guerra Mundial?", "En quelle année la Seconde Guerre mondiale s’est-elle terminée ?", ["1943", "1944", "1945", "1948"], ["1943", "1944", "1945", "1948"], ["1943", "1944", "1945", "1948"], 2),
+          q("Cleopatra was the ruler of which ancient kingdom?", "¿De qué antiguo reino fue gobernante Cleopatra?", "De quel ancien royaume Cléopâtre était-elle la souveraine ?", ["Persia", "Egypt", "Greece", "Carthage"], ["Persia", "Egipto", "Grecia", "Cartago"], ["Perse", "Égypte", "Grèce", "Carthage"], 1),
+          q("Who was the first president of the United States?", "¿Quién fue el primer presidente de Estados Unidos?", "Qui fut le premier président des États-Unis ?", ["Abraham Lincoln", "John Adams", "George Washington", "Thomas Jefferson"], ["Abraham Lincoln", "John Adams", "George Washington", "Thomas Jefferson"], ["Abraham Lincoln", "John Adams", "George Washington", "Thomas Jefferson"], 2),
+        ],
+      };
+      categories.forEach((item) => item.questions.push(...additionalQuestions[item.id]));
+
+      const translations = {
+        en: {
+          daily: "Daily quiz", settings: "Settings", home: "Home", ready: "READY, SET, THINK",
+          configure: "Set up your game", category: "Trivia category", subtitle: "Choose a topic, then set the challenge.",
+          questions: "questions", question: "Question", of: "of", next: "Next question",
+          results: "See results", scored: "You scored", in: "in", play: "Play again",
+          chooseAnother: "Choose another category", appearance: "Appearance", theme: "Background theme",
+          dark: "Dark Mode", vibrant: "Vibrant Gradient", light: "Light Mode", sound: "Sound",
+          effects: "Sound effects", music: "Background music", language: "Language", done: "Done",
+          difficulty: "Difficulty", easy: "Easy · 1× points", medium: "Medium · 2× points",
+          hard: "Hard · 3× points", mode: "Game mode", classic: "Classic · 10 questions",
+          blitz: "Timed Blitz · 60 seconds", survival: "Survival · ends after 3 wrong answers",
+          start: "Start game", complete: "Round complete!", timeUp: "Time’s up!",
+          survivalOver: "Three wrong answers!", seconds: "sec", progress: "Progress",
+          streak: "streak", accuracy: "Accuracy", bestStreak: "Best streak", highScores: "Local high scores",
+          noScores: "Finish a round to save your first score.", storageError: "Could not save local scores",
+          newRecord: "New high score!", easyLabel: "Easy", mediumLabel: "Medium", hardLabel: "Hard",
+          classicLabel: "Classic", blitzLabel: "Timed Blitz", survivalLabel: "Survival",
+        },
+        es: {
+          daily: "Reto diario", settings: "Ajustes", home: "Inicio", ready: "PREPARADOS, LISTOS, A PENSAR",
+          configure: "Prepara tu partida", category: "Categoría de trivia", subtitle: "Elige un tema y ajusta el reto.",
+          questions: "preguntas", question: "Pregunta", of: "de", next: "Siguiente pregunta",
+          results: "Ver resultados", scored: "Tu puntuación:", in: "en", play: "Jugar otra vez",
+          chooseAnother: "Elegir otra categoría", appearance: "Apariencia", theme: "Tema de fondo",
+          dark: "Modo oscuro", vibrant: "Degradado vibrante", light: "Modo claro", sound: "Sonido",
+          effects: "Efectos de sonido", music: "Música de fondo", language: "Idioma", done: "Listo",
+          difficulty: "Dificultad", easy: "Fácil · 1× puntos", medium: "Media · 2× puntos",
+          hard: "Difícil · 3× puntos", mode: "Modo de juego", classic: "Clásico · 10 preguntas",
+          blitz: "Reto contrarreloj · 60 segundos", survival: "Supervivencia · termina con 3 errores",
+          start: "Empezar", complete: "¡Ronda completada!", timeUp: "¡Se acabó el tiempo!",
+          survivalOver: "¡Tres respuestas incorrectas!", seconds: "s", progress: "Progreso",
+          streak: "racha", accuracy: "Precisión", bestStreak: "Mejor racha", highScores: "Récords locales",
+          noScores: "Termina una ronda para guardar tu primera puntuación.", storageError: "No se pudieron guardar los récords locales",
+          newRecord: "¡Nuevo récord!", easyLabel: "Fácil", mediumLabel: "Media", hardLabel: "Difícil",
+          classicLabel: "Clásico", blitzLabel: "Contrarreloj", survivalLabel: "Supervivencia",
+        },
+        fr: {
+          daily: "Quiz du jour", settings: "Paramètres", home: "Accueil", ready: "À VOS MARQUES, PRÊTS, RÉFLÉCHISSEZ",
+          configure: "Prépare ta partie", category: "Catégorie de quiz", subtitle: "Choisis un thème et règle le défi.",
+          questions: "questions", question: "Question", of: "sur", next: "Question suivante",
+          results: "Voir les résultats", scored: "Ton score :", in: "en", play: "Rejouer",
+          chooseAnother: "Choisir une autre catégorie", appearance: "Apparence", theme: "Thème de fond",
+          dark: "Mode sombre", vibrant: "Dégradé vibrant", light: "Mode clair", sound: "Son",
+          effects: "Effets sonores", music: "Musique de fond", language: "Langue", done: "Terminé",
+          difficulty: "Difficulté", easy: "Facile · points ×1", medium: "Moyen · points ×2",
+          hard: "Difficile · points ×3", mode: "Mode de jeu", classic: "Classique · 10 questions",
+          blitz: "Défi chrono · 60 secondes", survival: "Survie · fin après 3 erreurs",
+          start: "Commencer", complete: "Manche terminée !", timeUp: "Temps écoulé !",
+          survivalOver: "Trois mauvaises réponses !", seconds: "s", progress: "Progression",
+          streak: "série", accuracy: "Précision", bestStreak: "Meilleure série", highScores: "Meilleurs scores locaux",
+          noScores: "Termine une manche pour enregistrer ton premier score.", storageError: "Impossible d’enregistrer les scores locaux",
+          newRecord: "Nouveau record !", easyLabel: "Facile", mediumLabel: "Moyen", hardLabel: "Difficile",
+          classicLabel: "Classique", blitzLabel: "Défi chrono", survivalLabel: "Survie",
+        },
+      };
+
+      const lobby = document.querySelector("#lobby");
+      const settingsPage = document.querySelector("#settings-page");
+      const quiz = document.querySelector("#quiz");
+      const result = document.querySelector(".result");
+      const category = document.querySelector(".category");
+      const questionNumber = document.querySelector(".question-number");
+      const prompt = document.querySelector(".prompt");
+      const answers = document.querySelector(".answers");
+      const scoreDisplay = document.querySelector("#score");
+      const scorePill = document.querySelector("#score-pill");
+      const tagline = document.querySelector("#tagline");
+      const progress = document.querySelector(".progress-track");
+      const progressFill = document.querySelector(".progress-fill");
+      const nextButton = document.querySelector(".next");
+      const settingsTrigger = document.querySelector("#settings-trigger");
+      let selectedCategory = null;
+      let questions = [];
+      let index = 0;
+      let score = 0;
+      let answered = false;
+      let difficulty = "medium";
+      let gameMode = "classic";
+      let timeRemaining = 60;
+      let wrongCount = 0;
+      let streak = 0;
+      let bestStreak = 0;
+      let answeredCount = 0;
+      let correctCount = 0;
+      let timerId = null;
+      let finished = false;
+      let storageError = null;
+      let highScores = {};
+      let language = "en";
+      let theme = "dark";
+      let audioContext = null;
+      let musicTimer = null;
+      const HIGH_SCORES_KEY = "brainbites.highScores.v1";
+
+      try {
+        const savedScores = localStorage.getItem(HIGH_SCORES_KEY);
+        if (savedScores) {
+          const parsed = JSON.parse(savedScores);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)
+            || Object.values(parsed).some(value => typeof value !== "number" || !Number.isFinite(value) || value < 0)) {
+            throw new Error("Stored high scores have an invalid format.");
+          }
+          highScores = parsed;
+        }
+      } catch (error) {
+        storageError = `${translations[language].storageError}: ${error instanceof Error ? error.message : String(error)}`;
+      }
+
+      function getAudioContext() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        audioContext ??= new AudioContextClass();
+        return audioContext;
+      }
+
+      function playTone(frequency, duration, volume) {
+        const context = getAudioContext();
+        if (!context) return;
+        void context.resume();
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(volume, context.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + duration);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start();
+        oscillator.stop(context.currentTime + duration);
+      }
+
+      function setMusic(enabled) {
+        if (musicTimer !== null) clearInterval(musicTimer);
+        musicTimer = null;
+        if (!enabled) return;
+        const context = getAudioContext();
+        if (!context) return;
+        void context.resume();
+        let note = 0;
+        const notes = [261.63, 329.63, 392, 329.63];
+        musicTimer = setInterval(() => {
+          playTone(notes[note % notes.length], 0.45, 0.018);
+          note += 1;
+        }, 650);
+      }
+
+      function applyTheme() {
+        document.body.dataset.theme = theme;
+      }
+
+      function openSettings() {
+        lobby.hidden = true;
+        quiz.hidden = true;
+        result.hidden = true;
+        settingsPage.hidden = false;
+        settingsTrigger.hidden = true;
+        tagline.textContent = translations[language].settings;
+        renderSettings();
+      }
+
+      function closeSettings() {
+        settingsPage.hidden = true;
+        lobby.hidden = false;
+        settingsTrigger.hidden = false;
+        renderLobby();
+      }
+
+      function renderSettings() {
+        const t = translations[language];
+        document.querySelector("#settings-title").textContent = t.settings;
+        document.querySelector("#settings-page").setAttribute("aria-label", t.settings);
+        document.querySelector("#appearance-title").textContent = t.appearance;
+        document.querySelector("#theme-label").textContent = t.theme;
+        document.querySelector("#sound-title").textContent = t.sound;
+        document.querySelector("#effects-label").textContent = t.effects;
+        document.querySelector("#music-label").textContent = t.music;
+        document.querySelector("#language-title").textContent = t.language;
+        document.querySelector("#settings-done").textContent = t.done;
+        document.querySelector(".settings-home").textContent = `‹  ${t.home}`;
+
+        const themeOptions = document.querySelector("#theme-options");
+        themeOptions.replaceChildren();
+        [["dark", t.dark], ["vibrant", t.vibrant], ["light", t.light]].forEach(([value, label]) => {
+          const button = document.createElement("button");
+          button.className = "setting-option";
+          button.type = "button";
+          button.setAttribute("role", "radio");
+          button.setAttribute("aria-checked", String(theme === value));
+          button.innerHTML = '<span class="setting-label"></span><span class="setting-check"></span>';
+          button.querySelector(".setting-label").textContent = label;
+          button.querySelector(".setting-check").textContent = theme === value ? "●" : "○";
+          button.addEventListener("click", () => {
+            theme = value;
+            applyTheme();
+            renderSettings();
+          });
+          themeOptions.append(button);
+        });
+
+        const languageOptions = document.querySelector("#language-options");
+        languageOptions.replaceChildren();
+        [["en", "English"], ["es", "Español"], ["fr", "Français"]].forEach(([value, label]) => {
+          const button = document.createElement("button");
+          button.className = "setting-option";
+          button.type = "button";
+          button.setAttribute("role", "radio");
+          button.setAttribute("aria-checked", String(language === value));
+          button.textContent = label;
+          button.addEventListener("click", () => {
+            language = value;
+            document.documentElement.lang = value;
+            renderSettings();
+          });
+          languageOptions.append(button);
+        });
+      }
+
+      function renderLobby() {
+        const t = translations[language];
+        document.querySelector("#lobby").setAttribute("aria-label", t.configure);
+        document.querySelector("#lobby-eyebrow").textContent = t.ready;
+        document.querySelector("#lobby-title").textContent = t.configure;
+        document.querySelector("#lobby-subtitle").textContent = t.subtitle;
+        document.querySelector("#category-label").textContent = t.category;
+        document.querySelector("#difficulty-label").textContent = t.difficulty;
+        document.querySelector("#mode-label").textContent = t.mode;
+        document.querySelector("#start-game").textContent = t.start;
+        document.querySelector("#start-game").disabled = !selectedCategory;
+        document.querySelector("#settings-trigger-label").textContent = t.settings;
+        tagline.textContent = t.daily;
+        const grid = document.querySelector(".category-grid");
+        grid.replaceChildren();
+        categories.forEach((item) => {
+          const button = document.createElement("button");
+          button.className = "category-card";
+          button.type = "button";
+          button.style.backgroundColor = item.tint;
+          button.setAttribute("aria-pressed", String(selectedCategory?.id === item.id));
+          button.setAttribute("aria-label", `${item.names[language]}`);
+          button.innerHTML = `<span class="category-emoji">${item.emoji}</span><span class="category-name"></span><span class="category-description"></span><span class="category-count"></span>`;
+          button.querySelector(".category-name").textContent = item.names[language];
+          button.querySelector(".category-description").textContent = item.descriptions[language];
+          button.querySelector(".category-count").textContent = `${item.questions.length} ${t.questions}`;
+          button.addEventListener("click", () => {
+            selectedCategory = item;
+            renderLobby();
+          });
+          grid.append(button);
+        });
+
+        const difficultyOptions = document.querySelector("#difficulty-options");
+        difficultyOptions.replaceChildren();
+        [["easy", t.easy], ["medium", t.medium], ["hard", t.hard]].forEach(([value, label]) => {
+          const button = document.createElement("button");
+          button.className = "setup-option";
+          button.type = "button";
+          button.setAttribute("role", "radio");
+          button.setAttribute("aria-checked", String(difficulty === value));
+          button.textContent = label;
+          button.addEventListener("click", () => {
+            difficulty = value;
+            renderLobby();
+          });
+          difficultyOptions.append(button);
+        });
+
+        const modeOptions = document.querySelector("#mode-options");
+        modeOptions.replaceChildren();
+        [["classic", t.classic], ["blitz", t.blitz], ["survival", t.survival]].forEach(([value, label]) => {
+          const button = document.createElement("button");
+          button.className = "setup-option";
+          button.type = "button";
+          button.setAttribute("role", "radio");
+          button.setAttribute("aria-checked", String(gameMode === value));
+          button.textContent = label;
+          button.addEventListener("click", () => {
+            gameMode = value;
+            renderLobby();
+          });
+          modeOptions.append(button);
+        });
+      }
+
+      function createQuestionQueue(item, count) {
+        const queue = [];
+        while (queue.length < count) {
+          const shuffled = [...item.questions].sort(() => Math.random() - 0.5);
+          if (queue.length > 0 && shuffled[0] === queue[queue.length - 1]) {
+            [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+          }
+          queue.push(...shuffled);
+        }
+        return queue.slice(0, count);
+      }
+
+      function finishGame(reason) {
+        if (timerId !== null) clearInterval(timerId);
+        timerId = null;
+        if (finished) return;
+        finished = true;
+        quiz.hidden = true;
+        result.hidden = false;
+        const t = translations[language];
+        result.querySelector("h2").textContent = reason === "timeout"
+          ? t.timeUp
+          : reason === "survival" ? t.survivalOver : t.complete;
+        document.querySelector(".result-score").textContent =
+          `${t.scored} ${score} pts ${t.in} ${selectedCategory.names[language]}`;
+        document.querySelector(".restart").textContent = t.play;
+        document.querySelector(".choose-category").textContent = t.chooseAnother;
+        document.querySelector("#accuracy-label").textContent = t.accuracy;
+        document.querySelector("#best-streak-label").textContent = t.bestStreak;
+        document.querySelector("#accuracy-value").textContent =
+          `${answeredCount === 0 ? 0 : Math.round((correctCount / answeredCount) * 100)}%`;
+        document.querySelector("#best-streak-value").textContent = String(bestStreak);
+        document.querySelector("#high-scores-title").textContent = t.highScores;
+        document.querySelector("#record-badge").hidden = true;
+
+        const scoreKey = `${selectedCategory.id}:${difficulty}:${gameMode}`;
+        const previousBest = highScores[scoreKey];
+        if (previousBest === undefined || score > previousBest) {
+          const updatedScores = { ...highScores, [scoreKey]: score };
+          try {
+            localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify(updatedScores));
+            highScores = updatedScores;
+            const badge = document.querySelector("#record-badge");
+            badge.textContent = `🏆  ${t.newRecord}`;
+            badge.hidden = false;
+            storageError = null;
+          } catch (error) {
+            storageError = `${t.storageError}: ${error instanceof Error ? error.message : String(error)}`;
+          }
+        }
+
+        const records = Object.entries(highScores)
+          .sort(([, first], [, second]) => second - first)
+          .slice(0, 5);
+        const list = document.querySelector("#high-scores-list");
+        list.replaceChildren();
+        if (records.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "summary-label";
+          empty.textContent = t.noScores;
+          list.append(empty);
+        } else {
+          records.forEach(([key, recordScore], recordIndex) => {
+            const [categoryId, recordDifficulty, recordMode] = key.split(":");
+            const recordCategory = categories.find(item => item.id === categoryId);
+            const difficultyLabel = recordDifficulty === "easy" ? t.easyLabel : recordDifficulty === "hard" ? t.hardLabel : t.mediumLabel;
+            const modeLabel = recordMode === "blitz" ? t.blitzLabel : recordMode === "survival" ? t.survivalLabel : t.classicLabel;
+            const row = document.createElement("div");
+            row.className = "high-score-row";
+            row.innerHTML = '<span class="high-score-rank"></span><span class="high-score-label"></span><span class="high-score-value"></span>';
+            row.querySelector(".high-score-rank").textContent = String(recordIndex + 1);
+            row.querySelector(".high-score-label").textContent =
+              `${recordCategory?.names[language] ?? categoryId} · ${difficultyLabel} · ${modeLabel}`;
+            row.querySelector(".high-score-value").textContent = String(recordScore);
+            list.append(row);
+          });
+        }
+        const errorMessage = document.querySelector("#storage-error");
+        errorMessage.textContent = storageError ?? "";
+        errorMessage.hidden = !storageError;
+      }
+
+      function updateGameStatus() {
+        const t = translations[language];
+        const progressLabel = document.querySelector("#progress-label");
+        const streakBadge = document.querySelector("#streak-badge");
+        streakBadge.hidden = streak < 3;
+        streakBadge.textContent = `🔥 ${streak} ${t.streak} · ${streak >= 5 ? "3×" : "2×"}`;
+        if (gameMode === "blitz") {
+          scorePill.textContent = `${score} pts · ${timeRemaining} ${t.seconds}`;
+          progressLabel.textContent = `${t.progress} · ${60 - timeRemaining}/60 ${t.seconds}`;
+          progress.setAttribute("aria-valuemax", "60");
+          progress.setAttribute("aria-valuenow", String(60 - timeRemaining));
+          progressFill.style.width = `${((60 - timeRemaining) / 60) * 100}%`;
+        } else if (gameMode === "survival") {
+          scorePill.textContent = `${score} pts · ${wrongCount}/3`;
+          progressLabel.textContent = `${t.progress} · ${wrongCount}/3`;
+          progress.setAttribute("aria-valuemax", "3");
+          progress.setAttribute("aria-valuenow", String(wrongCount));
+          progressFill.style.width = `${(wrongCount / 3) * 100}%`;
+        } else {
+          scorePill.textContent = `${score} pts`;
+          progressLabel.textContent = `${t.progress} · ${index + (answered ? 1 : 0)}/10`;
+          progress.setAttribute("aria-valuemax", "10");
+          progress.setAttribute("aria-valuenow", String(index + (answered ? 1 : 0)));
+          progressFill.style.width = `${((index + (answered ? 1 : 0)) / 10) * 100}%`;
+        }
+      }
+
+      function startGame() {
+        if (!selectedCategory) return;
+        if (timerId !== null) clearInterval(timerId);
+        timerId = null;
+        const t = translations[language];
+        questions = createQuestionQueue(selectedCategory, gameMode === "classic" ? 10 : 120);
+        index = 0;
+        score = 0;
+        wrongCount = 0;
+        timeRemaining = 60;
+        streak = 0;
+        bestStreak = 0;
+        answeredCount = 0;
+        correctCount = 0;
+        finished = false;
+        scoreDisplay.textContent = "0";
+        scorePill.hidden = false;
+        settingsTrigger.hidden = true;
+        tagline.textContent = `${selectedCategory.emoji}  ${selectedCategory.names[language]}`;
+        lobby.hidden = true;
+        settingsPage.hidden = true;
+        result.hidden = true;
+        quiz.hidden = false;
+        renderQuestion();
+        nextButton.textContent = t.next;
+        if (gameMode === "blitz") {
+          timerId = setInterval(() => {
+            timeRemaining -= 1;
+            updateGameStatus();
+            if (timeRemaining <= 0) finishGame("timeout");
+          }, 1000);
+        }
+      }
+
+      function returnToLobby() {
+        if (timerId !== null) clearInterval(timerId);
+        timerId = null;
+        finished = false;
+        questions = [];
+        scorePill.hidden = true;
+        settingsTrigger.hidden = false;
+        tagline.textContent = translations[language].daily;
+        quiz.hidden = true;
+        result.hidden = true;
+        lobby.hidden = false;
+        settingsPage.hidden = true;
+        renderLobby();
+      }
+
+      function renderQuestion() {
+        const t = translations[language];
+        const question = questions[index];
+        answered = false;
+        category.textContent = selectedCategory.names[language];
+        questionNumber.textContent = gameMode === "classic"
+          ? `${t.question} ${index + 1} ${t.of} 10`
+          : `${t.question} ${index + 1}`;
+        prompt.textContent = question.prompts[language];
+        updateGameStatus();
+        nextButton.hidden = true;
+        nextButton.textContent = gameMode === "classic" && index === 9 ? t.results : t.next;
+        document.querySelector(".back-button:not(.settings-home)").textContent = `‹  ${t.all}`;
+        answers.replaceChildren();
+
+        question.options[language].forEach((option, optionIndex) => {
+          const button = document.createElement("button");
+          button.className = "answer";
+          button.type = "button";
+          button.innerHTML = `<span class="letter">${String.fromCharCode(65 + optionIndex)}</span><span class="answer-label"></span>`;
+          button.querySelector(".answer-label").textContent = option;
+          button.addEventListener("click", () => selectAnswer(optionIndex));
+          answers.append(button);
+        });
+      }
+
+      function selectAnswer(optionIndex) {
+        if (answered) return;
+        answered = true;
+        if (document.querySelector("#effects-toggle").checked) playTone(660, 0.16, 0.08);
+        const question = questions[index];
+        [...answers.children].forEach((button, i) => {
+          button.disabled = true;
+          if (i === question.answer) button.classList.add("correct");
+          if (i === optionIndex && i !== question.answer) button.classList.add("wrong");
+        });
+        if (optionIndex === question.answer) {
+          answeredCount += 1;
+          correctCount += 1;
+          streak += 1;
+          bestStreak = Math.max(bestStreak, streak);
+          const streakMultiplier = streak >= 5 ? 3 : streak >= 3 ? 2 : 1;
+          score += (difficulty === "easy" ? 1 : difficulty === "medium" ? 2 : 3) * streakMultiplier;
+          scoreDisplay.textContent = String(score);
+        } else {
+          answeredCount += 1;
+          streak = 0;
+          if (gameMode === "survival") {
+            wrongCount += 1;
+            updateGameStatus();
+            if (wrongCount >= 3) {
+              finishGame("survival");
+              return;
+            }
+          }
+        }
+        updateGameStatus();
+        nextButton.hidden = false;
+      }
+
+      nextButton.addEventListener("click", () => {
+        if (gameMode === "classic" && index === 9) {
+          finishGame("complete");
+          return;
+        }
+        index = (index + 1) % questions.length;
+        renderQuestion();
+      });
+
+      document.querySelector(".restart").addEventListener("click", startGame);
+      document.querySelector(".choose-category").addEventListener("click", returnToLobby);
+      document.querySelector(".back-button:not(.settings-home)").addEventListener("click", returnToLobby);
+      document.querySelector(".settings-home").addEventListener("click", closeSettings);
+      document.querySelector("#settings-done").addEventListener("click", closeSettings);
+      settingsTrigger.addEventListener("click", openSettings);
+      document.querySelector("#effects-toggle").addEventListener("change", (event) => {
+        if (event.currentTarget.checked) playTone(520, 0.12, 0.06);
+      });
+      document.querySelector("#music-toggle").addEventListener("change", (event) => {
+        setMusic(event.currentTarget.checked);
+      });
+      document.querySelector("#start-game").addEventListener("click", startGame);
+      applyTheme();
+      renderLobby();
+      renderSettings();
+    </script>
+  </body>
+</html>
